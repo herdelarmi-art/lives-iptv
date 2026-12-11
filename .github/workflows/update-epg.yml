@@ -2,6 +2,10 @@
 name: Actualizar EPG GatoTV
 
 on:
+  push:
+    paths:
+      - ".github/workflows/update-epg.yml"
+      - "integrate_epg.py"
   schedule:
     - cron: "20 7 * * *"
   workflow_dispatch:
@@ -47,11 +51,14 @@ jobs:
           cp epg-source/guide.xml guide.xml
           cp epg-source/guide.xml.gz guide.xml.gz
 
+      - name: Integrar guía en la lista M3U
+        run: python3 integrate_epg.py
+
       - name: Publicar archivos en GitHub
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add guide.xml guide.xml.gz
+          git add guide.xml guide.xml.gz TV_Mas_Kino_EPG.m3u
           if ! git diff --cached --quiet; then
             git commit -m "Actualizar guia EPG GatoTV"
             git push
