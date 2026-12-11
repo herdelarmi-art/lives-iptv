@@ -1,0 +1,60 @@
+
+name: Actualizar EPG GatoTV
+
+on:
+  schedule:
+    - cron: "20 7 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: actualizar-epg
+  cancel-in-progress: true
+
+jobs:
+  generar:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Descargar repositorio personal
+        uses: actions/checkout@v4
+
+      - name: Descargar generador EPG GatoTV
+        uses: actions/checkout@v4
+        with:
+          repository: shuvrt/epg-latinoamerica
+          ref: main
+          path: epg-source
+
+      - name: Configurar Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Instalar dependencias
+        working-directory: epg-source
+        run: npm ci
+
+      - name: Generar guía XMLTV y comprimida
+        working-directory: epg-source
+        run: npm run grab -- --sites=gatotv.com --gzip
+
+      - name: Comprobar y preparar archivos
+        run: |
+          test -s epg-source/guide.xml
+          test -s epg-source/guide.xml.gz
+          cp epg-source/guide.xml guide.xml
+          cp epg-source/guide.xml.gz guide.xml.gz
+
+      - name: Publicar archivos en GitHub
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add guide.xml guide.xml.gz
+          if ! git diff --cached --quiet; then
+            git commit -m "Actualizar guia EPG GatoTV"
+            git push
+          else
+            echo "La guia no presenta cambios."
+          fi
